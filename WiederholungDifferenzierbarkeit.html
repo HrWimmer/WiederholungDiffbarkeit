@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Differenzierbarkeit Erforschen - Q11 Bayern</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <!-- KaTeX für wunderschöne mathematische Formeln -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; overflow: hidden; }
+        .hidden-step { display: none !important; }
+        .active-step { display: block; animation: fadeIn 0.5s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        /* Touch Optimierungen */
+        .touch-action-none { touch-action: none; }
+        * { -webkit-tap-highlight-color: transparent; }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        /* Drag Point Styles */
+        .drag-point { fill: #3b82f6; stroke: white; stroke-width: 2.5px; cursor: grab; }
+        .drag-point:active { cursor: grabbing; fill: #1d4ed8; }
+        .drag-target-zone { fill: transparent; cursor: grab; pointer-events: all; }
+    </style>
+</head>
+<body class="bg-slate-50 h-[100dvh] h-screen flex flex-col md:flex-row">
+
+    <!-- LINKS: Interaktiver Graph (Fixiert) -->
+    <div class="w-full md:w-1/2 h-[45vh] md:h-full flex flex-col items-center justify-center bg-white border-r border-slate-200 p-4 relative shadow-lg z-10">
+        <div class="absolute top-3 left-4 flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-blue-600 animate-pulse"></span>
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Live-Visualisierung</span>
+        </div>
+        
+        <div id="graph-container" class="w-full max-w-[440px] aspect-square relative mt-2"></div>
+        
+        <!-- Live-Anzeige für Steigungen und Koordinaten -->
+        <div id="live-panel" class="mt-2 text-xs md:text-sm font-mono bg-slate-900 text-slate-200 px-4 py-2.5 rounded-lg border border-slate-700 text-center w-full max-w-[440px] shadow-inner">
+            Wähle rechts ein Kapitel aus, um zu starten!
+        </div>
+    </div>
+
+    <!-- RECHTS: Assistenz & Aufgaben (Scrollbar) -->
+    <div class="w-full md:w-1/2 h-[55vh] md:h-full overflow-y-auto p-4 md:p-8 bg-slate-50" id="right-pane">
+        <div class="max-w-xl mx-auto pb-20">
+            
+            <!-- PROGRESS NAVIGATION -->
+            <div id="step-nav" class="flex flex-wrap gap-2 mb-6 pb-4 border-b border-slate-300">
+                <!-- Nav-Buttons werden dynamisch gerendert -->
+            </div>
+
+            <!-- SCHRITT 1: Grafische Detektivarbeit -->
+            <div id="step-1" class="step-card active-step bg-white p-6 rounded-xl shadow-sm border-t-4 border-blue-500">
+                <div class="flex justify-between items-start mb-3">
+                    <span class="bg-blue-100 text-blue-800 text-xs font-semibold px-2.5 py-1 rounded">Kapitel 1</span>
+                    <span class="text-xs text-slate-400">Schwierigkeit: Leicht</span>
+                </div>
+                <h3 class="text-xl font-bold mb-2 text-slate-800">Grafische Detektivarbeit</h3>
+                <p class="mb-4 text-slate-600 text-sm leading-relaxed">
+                    Klicke im Graphen links nacheinander auf die vier angebotenen Funktionen <strong>(A, B, C, D)</strong>. Du kannst die Funktionen entweder direkt oben im Graphen oder über die Buttons unten umschalten. Untersuche die hervorgehobene Stelle <span id="math-x0-s1"></span> genau.
+                </p>
+
+                <!-- Funktionsauswahl im Fragenbereich -->
+                <div class="grid grid-cols-4 gap-2 mb-6">
+                    <button onclick="selectGraphCase(0)" id="btn-case-0" class="py-2 px-3 text-xs md:text-sm font-bold rounded-lg border transition-all bg-blue-600 text-white border-blue-600 shadow-sm">Fall A</button>
+                    <button onclick="selectGraphCase(1)" id="btn-case-1" class="py-2 px-3 text-xs md:text-sm font-bold rounded-lg border transition-all bg-white text-slate-700 border-slate-200 hover:bg-slate-50">Fall B</button>
+                    <button onclick="selectGraphCase(2)" id="btn-case-2" class="py-2 px-3 text-xs md:text-sm font-bold rounded-lg border transition-all bg-white text-slate-700 border-slate-200 hover:bg-slate-50">Fall C</button>
+                    <button onclick="selectGraphCase(3)" id="btn-case-3" class="py-2 px-3 text-xs md:text-sm font-bold rounded-lg border transition-all bg-white text-slate-700 border-slate-200 hover:bg-slate-50">Fall D</button>
+                </div>
+
+                <div class="bg-slate-100 p-3 rounded-lg text-xs md:text-sm mb-4 text-slate-700 space-y-1">
+                    <p id="case-desc" class="font-semibold text-blue-700"></p>
+                    <p id="case-math-info" class="font-mono text-slate-500"></p>
+                </div>
+
+                <p class="mb-3 font-semibold text-slate-800 text-sm">Welche der Fälle sind an der Stelle <span id="math-x0-s1-q"></span> <u>nicht</u> differenzierbar? (Wähle alle richtigen aus)</p>
+                
+                <div class="space-y-2.5 mb-5" id="mc-1">
+                    <label class="flex items-start gap-3 p-3 bg-slate-50 hover:bg-slate-100 rounded-lg cursor-pointer border border-slate-200 transition">
+                        <input type="checkbox" value="0" class="mt-1 w-4 h-4 text-blue-600 rounded">
+                        <div class="text-xs md:text-sm text-slate-700">
+                            <strong>Fall A:</strong> Es gibt einen abrupten Knick. Man kann keine eindeutige Tangente anlegen.
+                        </div>
+                    </label>
+                    <label class="flex items-start gap-3 p-3 bg-slate-50 hover:bg-slate-100 rounded-lg cursor-pointer border border-slate-200 transition">
+                        <input type="checkbox" value="1" class="mt-1 w-4 h-4 text-blue-600 rounded">
+                        <div class="text-xs md:text-sm text-slate-700">
+                            <strong>Fall B:</strong> Die Kurve ist unterbrochen (Sprungstelle). Ohne Stetigkeit keine Differenzierbarkeit!
+                        </div>
+                    </label>
+                    <label class="flex items-start gap-3 p-3 bg-slate-50 hover:bg-slate-100 rounded-lg cursor-pointer border border-slate-200 transition">
+                        <input type="checkbox" value="2" class="mt-1 w-4 h-4 text-blue-600 rounded">
+                        <div class="text-xs md:text-sm text-slate-700">
+                            <strong>Fall C:</strong> Die Tangente verläuft komplett vertikal (Steigung unendlich).
+                        </div>
+                    </label>
+                    <label class="flex items-start gap-3 p-3 bg-slate-50 hover:bg-slate-100 rounded-lg cursor-pointer border border-slate-200 transition">
+                        <input type="checkbox" value="3" class="mt-1 w-4 h-4 text-blue-600 rounded">
+                        <div class="text-xs md:text-sm text-slate-700">
+                            <strong>Fall D:</strong> Die Funktion verläuft absolut glatt und weich durch den Punkt.
+                        </div>
+                    </label>
+                </div>
+
+                <div id="feedback-1" class="hidden mb-4 p-3 rounded-lg text-xs md:text-sm font-semibold"></div>
+                <button onclick="checkStep1()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg shadow-md transition-colors text-sm">Antworten prüfen</button>
+            </div>
+
+            <!-- SCHRITT 2: Der Absolutbetrag -->
+            <div id="step-2" class="step-card hidden-step bg-white p-6 rounded-xl shadow-sm border-t-4 border-indigo-500">
+                <div class="flex justify-between items-start mb-3">
+                    <span class="bg-indigo-100 text-indigo-800 text-xs font-semibold px-2.5 py-1 rounded">Kapitel 2</span>
+                    <span class="text-xs text-slate-400">Schwierigkeit: Mittel</span>
+                </div>
+                <h3 class="text-xl font-bold mb-2 text-slate-800">Der Absolutbetrag</h3>
+                <p class="mb-4 text-slate-600 text-sm leading-relaxed">
+                    Wir untersuchen das Standardbeispiel: <span id="math-f-s2"></span> an der Knickstelle <span id="math-x0-s2"></span>.
+                </p>
+                
+                <div class="bg-indigo-50 border-l-4 border-indigo-500 p-3 rounded-r-lg text-xs md:text-sm text-slate-700 mb-4 space-y-2">
+                    <p class="font-semibold">🔬 Deine Forschungsaufgabe:</p>
+                    <p>Fasse auf dem Graphen links den <strong>blauen Punkt links (L)</strong> und den <strong>grünen Punkt rechts (R)</strong> an. Schiebe sie so nah wie möglich an die Knickstelle <span class="font-mono bg-white px-1 py-0.5 rounded">x = 0</span> heran.</p>
+                    <p>Beobachte im schwarzen Live-Panel, welchen Wert die Steigungen der beiden Sekanten annehmen.</p>
+                </div>
+
+                <p class="mb-3 font-semibold text-slate-800 text-sm">Welche Aussagen treffen auf dieses Verhalten zu?</p>
+                
+                <div class="space-y-2.5 mb-5" id="mc-2">
+                    <label class="flex items-start gap-3 p-3 bg-slate-50 hover:bg-slate-100 rounded-lg cursor-pointer border border-slate-200 transition">
+                        <input type="checkbox" value="0" class="mt-1 w-4 h-4 text-indigo-600 rounded">
+                        <div class="text-xs md:text-sm text-slate-700">
+                            Der linksseitige Differentialquotient (Steigung von links) strebt gegen <span class="font-semibold">-1</span>.
+                        </div>
+                    </label>
+                    <label class="flex items-start gap-3 p-3 bg-slate-50 hover:bg-slate-100 rounded-lg cursor-pointer border border-slate-200 transition">
+                        <input type="checkbox" value="1" class="mt-1 w-4 h-4 text-indigo-600 rounded">
+                        <div class="text-xs md:text-sm text-slate-700">
+                            Der rechtsseitige Differentialquotient (Steigung von rechts) strebt gegen <span class="font-semibold">+1</span>.
+                        </div>
+                    </label>
+                    <label class="flex items-start gap-3 p-3 bg-slate-50 hover:bg-slate-100 rounded-lg cursor-pointer border border-slate-200 transition">
+                        <input type="checkbox" value="2" class="mt-1 w-4 h-4 text-indigo-600 rounded">
+                        <div class="text-xs md:text-sm text-slate-700">
+                            Weil beide Steigungen nicht übereinstimmen (<span class="font-mono">-1 ≠ +1</span>), ist die Funktion bei <span class="font-mono">x = 0</span> nicht differenzierbar.
+                        </div>
+                    </label>
+                    <label class="flex items-start gap-3 p-3 bg-slate-50 hover:bg-slate-100 rounded-lg cursor-pointer border border-slate-200 transition">
+                        <input type="checkbox" value="3" class="mt-1 w-4 h-4 text-indigo-600 rounded">
+                        <div class="text-xs md:text-sm text-slate-700">
+                            Weil die Funktion bei <span class="font-mono">x = 0</span> nicht differenzierbar ist, ist sie dort auch nicht stetig.
+                        </div>
+                    </label>
+                </div>
+
+                <div id="feedback-2" class="hidden mb-4 p-3 rounded-lg text-xs md:text-sm font-semibold"></div>
+                <button onclick="checkStep2()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-lg shadow-md transition-colors text-sm">Antworten prüfen</button>
+            </div>
+
+            <!-- SCHRITT 3: Parameter-Puzzle -->
+            <div id="step-3" class="step-card hidden-step bg-white p-6 rounded-xl shadow-sm border-t-4 border-amber-500">
+                <div class="flex justify-between items-start mb-3">
+                    <span class="bg-amber-100 text-amber-800 text-xs font-semibold px-2.5 py-1 rounded">Kapitel 3</span>
+                    <span class="text-xs text-slate-400">Schwierigkeit: Schwer</span>
+                </div>
+                <h3 class="text-xl font-bold mb-2 text-slate-800">Parameter-Puzzle</h3>
+                <p class="mb-4 text-slate-600 text-sm leading-relaxed">
+                    Häufig werden stückweise definierte Funktionen untersucht. Finde die Parameter für einen perfekten, knickfreien Übergang!
+                </p>
+
+                <div class="bg-slate-50 p-4 rounded-lg border border-slate-200 mb-5 space-y-2">
+                    <p class="text-xs md:text-sm font-semibold text-slate-700">Gegebene Funktion <span id="math-f-s3"></span>:</p>
+                    <div id="math-piecewise-s3" class="text-center py-2 bg-white rounded border border-slate-100 shadow-inner text-sm md:text-base"></div>
+                </div>
+
+                <!-- SLIDERS -->
+                <div class="space-y-4 mb-4">
+                    <div>
+                        <div class="flex justify-between text-xs md:text-sm font-semibold text-slate-700 mb-1">
+                            <span>Parameter a (Höhenverschiebung der Parabel)</span>
+                            <span class="font-mono bg-amber-100 text-amber-800 px-2 py-0.5 rounded" id="val-a">0.00</span>
+                        </div>
+                        <input type="range" id="slider-a" min="-2" max="2" step="0.05" value="-1" oninput="onSliderChange()" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-amber-500">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs md:text-sm font-semibold text-slate-700 mb-1">
+                            <span>Parameter b (Steigung der Geraden)</span>
+                            <span class="font-mono bg-amber-100 text-amber-800 px-2 py-0.5 rounded" id="val-b">1.00</span>
+                        </div>
+                        <input type="range" id="slider-b" min="0" max="4" step="0.05" value="1" oninput="onSliderChange()" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-amber-500">
+                    </div>
+                </div>
+
+                <!-- OPTIONAL HINTS (Tipps) -->
+                <div class="mb-6">
+                    <button type="button" onclick="toggleHint3()" class="text-xs font-semibold text-amber-700 hover:text-amber-900 flex items-center gap-1.5 focus:outline-none bg-amber-50 px-3 py-2 rounded-lg border border-amber-200 w-full justify-between">
+                        <span>💡 Benötigst du einen Tipp zur Berechnung?</span>
+                        <span id="hint-toggle-icon">▼</span>
+                    </button>
+                    <div id="hint-3" class="hidden mt-2 p-4 bg-amber-50 border border-amber-200 rounded-lg text-xs md:text-sm text-slate-700 space-y-3 leading-relaxed">
+                        <p class="font-bold text-amber-800">Rechenweg Schritt-für-Schritt:</p>
+                        <ol class="list-decimal pl-5 space-y-2">
+                            <li>
+                                <strong>Differenzierbarkeit sichern:</strong> 
+                                Hinweis: Mathematisch korrekt wäre die rechnerische Betrachtung des links- und rechtsseitigen Grenzwertes des Differenzenquotienten. Für eine Überlegung kannst du aber auch folgendes machen: 
+Bestimme zuerst den Parameter <span class="font-semibold text-amber-900">b</span>. Dazu müssen die Steigungen am Übergang <span class="math">x_0 = 1</span> übereinstimmen.
+                                <br>• Ableitung von links: <span class="math">f'_l(x) = (x^2+a)' = 2x</span>. Am Punkt <span class="math">x=1</span> gilt <span class="math">f'_l(1) = 2</span>.
+                                <br>• Ableitung von rechts: <span class="math">f'_r(x) = (b \cdot x - 1)' = b</span>.
+                                <br>Damit kein Knick entsteht, muss gelten: <span class="math">2 = b \implies b = 2.0</span>.
+                            </li>
+                            <li>
+                                <strong>Stetigkeit sichern:</strong>
+                                Wenn <span class="math">b = 2.0</span> feststeht, passen wir <span class="font-semibold text-amber-900">a</span> so an, dass die Lücke geschlossen wird (y-Werte am Übergang <span class="math">x_0 = 1</span> identisch).
+                                <br>• Funktionswert von links: <span class="math">f_l(1) = 1^2 + a = 1 + a</span>.
+                                <br>• Funktionswert von rechts: <span class="math">f_r(1) = 2 \cdot 1 - 1 = 1</span>.
+                                <br>Gleichsetzen ergibt: <span class="math">1 + a = 1 \implies a = 0.0</span>.
+                            </li>
+                        </ol>
+                    </div>
+                </div>
+
+                <!-- Live Status indicators -->
+                <div class="grid grid-cols-2 gap-3 mb-6">
+                    <div id="status-stetig" class="p-3 rounded-lg text-center font-bold text-xs border transition-all">
+                        Stetigkeit am Übergang
+                    </div>
+                    <div id="status-diff" class="p-3 rounded-lg text-center font-bold text-xs border transition-all">
+                        Differenzierbarkeit
+                    </div>
+                </div>
+
+                <div id="feedback-3" class="hidden mb-4 p-3 rounded-lg text-xs md:text-sm font-semibold"></div>
+                <button onclick="checkStep3()" class="w-full bg-amber-500 hover:bg-amber-600 text-white font-bold py-3 px-4 rounded-lg shadow-md transition-colors text-sm">Übergang überprüfen</button>
+            </div>
+
+            <!-- SCHRITT 4: Rechnerischer Check (Formel-Match) -->
+            <div id="step-4" class="step-card hidden-step bg-white p-6 rounded-xl shadow-sm border-t-4 border-purple-500">
+                <div class="flex justify-between items-start mb-3">
+                    <span class="bg-purple-100 text-purple-800 text-xs font-semibold px-2.5 py-1 rounded">Kapitel 4</span>
+                    <span class="text-xs text-slate-400">Schwierigkeit: Schwer</span>
+                </div>
+                <h3 class="text-xl font-bold mb-2 text-slate-800">Grenzwert-Zusammenfluss</h3>
+                <p class="mb-4 text-slate-600 text-sm leading-relaxed">
+                    Wir berechnen den links- und rechtsseitigen Differentialquotienten für die Funktion:
+                    <span id="math-f-s4" class="block text-center my-2 font-semibold text-sm md:text-base"></span>
+                    an der Nahtstelle <span id="math-x0-s4"></span>.
+                </p>
+
+                <div class="bg-purple-50 p-4 rounded-lg text-xs md:text-sm text-slate-700 mb-5">
+                    <p class="font-bold mb-2">💡 Anleitung zum Tippen-und-Zuordnen:</p>
+                    <p>1. Klicke unten auf eine der lila Formelkarten.<br>2. Klicke danach oben auf das passende gelbe Zielfeld, um sie dort einzusetzen.</p>
+                </div>
+
+                <!-- TARGET FIELDS -->
+                <div class="space-y-3 mb-6">
+                    <div class="p-3 border border-slate-200 rounded-lg bg-slate-50">
+                        <span class="block text-xs font-semibold text-slate-500 mb-1">A) Linksseitiger Grenzwert-Ansatz:</span>
+                        <div onclick="assignCard(0)" id="target-0" class="min-h-[44px] flex items-center justify-center border-2 border-dashed border-amber-300 rounded-lg bg-amber-50 hover:bg-amber-100 cursor-pointer p-2 transition-all text-xs md:text-sm font-mono text-amber-800">
+                            [ Hier klicken zum Einsetzen ]
+                        </div>
+                    </div>
+                    <div class="p-3 border border-slate-200 rounded-lg bg-slate-50">
+                        <span class="block text-xs font-semibold text-slate-500 mb-1">B) Rechtsseitiger Grenzwert-Ansatz:</span>
+                        <div onclick="assignCard(1)" id="target-1" class="min-h-[44px] flex items-center justify-center border-2 border-dashed border-amber-300 rounded-lg bg-amber-50 hover:bg-amber-100 cursor-pointer p-2 transition-all text-xs md:text-sm font-mono text-amber-800">
+                            [ Hier klicken zum Einsetzen ]
+                        </div>
+                    </div>
+                    <div class="p-3 border border-slate-200 rounded-lg bg-slate-50">
+                        <span class="block text-xs font-semibold text-slate-500 mb-1">C) Zusammenfassendes Urteil:</span>
+                        <div onclick="assignCard(2)" id="target-2" class="min-h-[44px] flex items-center justify-center border-2 border-dashed border-amber-300 rounded-lg bg-amber-50 hover:bg-amber-100 cursor-pointer p-2 transition-all text-xs md:text-sm font-mono text-amber-800">
+                            [ Hier klicken zum Einsetzen ]
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SOURCE CARDS -->
+                <div class="mb-6">
+                    <span class="block text-xs font-bold text-slate-500 mb-2">Verfügbare Formeln & Aussagen:</span>
+                    <div id="source-cards" class="flex flex-col gap-2">
+                        <!-- Wird über JS generiert -->
+                    </div>
+                </div>
+
+                <div id="feedback-4" class="hidden mb-4 p-3 rounded-lg text-xs md:text-sm font-semibold"></div>
+                <div class="flex gap-2">
+                    <button onclick="checkStep4()" class="w-2/3 bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 px-4 rounded-lg shadow-md transition-colors text-sm">Prüfen</button>
+                    <button onclick="resetStep4()" class="w-1/3 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-3 px-4 rounded-lg shadow transition-colors text-sm">Zurücksetzen</button>
+                </div>
+            </div>
+
+            <!-- SCHRITT 5: Meister-Trainer -->
+            <div id="step-5" class="step-card hidden-step bg-white p-6 rounded-xl shadow-sm border-t-4 border-emerald-500">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-xl font-bold text-emerald-600">Meister-Trainer</h3>
+                    <span id="trainer-counter" class="bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full">Fragen gelöst: 0</span>
+                </div>
+                <p class="mb-4 text-slate-600 text-xs md:text-sm">
+                    Stelle dich kniffligen Q11-Prüfungsfragen zur Differenzierbarkeit! Es können <strong>keine, eine oder mehrere</strong> Antworten richtig sein.
+                </p>
+
+                <div id="trainer-question-container" class="bg-slate-50 p-4 rounded-xl border border-slate-200 mb-4 shadow-inner">
+                    <p id="trainer-q-text" class="font-semibold text-slate-800 text-sm md:text-base mb-4"></p>
+                    <div id="trainer-options" class="space-y-2">
+                        <!-- Dynamisch -->
+                    </div>
+                </div>
+
+                <div id="trainer-feedback" class="hidden mb-4 p-4 rounded-lg text-xs md:text-sm"></div>
+                
+                <div class="flex gap-2">
+                    <button id="btn-check-trainer" onclick="checkTrainer()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-lg shadow transition-all text-sm">Antworten prüfen</button>
+                    <button id="btn-next-trainer" onclick="nextTrainerQuestion()" class="hidden w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-3 px-4 rounded-lg shadow transition-all text-sm">Nächste Frage</button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // --- Mathematische Definitionen & Fälle für Schritt 1 ---
+        const cases = [
+            {
+                name: "Fall A: Der klassische Knick",
+                func: (x) => Math.abs(x - 1) + 1,
+                x0: 1,
+                desc: "Die Funktion besitzt an der Stelle x = 1 einen spitz zulaufenden Knick. Wenn wir uns von links oder rechts annähern, erhalten wir zwei völlig unterschiedliche Steigungen.",
+                formula: "f(x) = |x - 1| + 1",
+                isDiff: false
+            },
+            {
+                name: "Fall B: Die Sprungstelle",
+                func: (x) => x < 1 ? 0.25 * x * x + 0.5 : -0.5 * x + 2.5,
+                x0: 1,
+                desc: "An der Nahtstelle x = 1 springt der Graph abrupt ab. Da der Graph unterbrochen ist, ist die Funktion an dieser Stelle nicht einmal stetig – und somit keinesfalls differenzierbar.",
+                formula: "f(x) = piecewise(x < 1: 0.25x² + 0.5, x ≥ 1: -0.5x + 2.5)",
+                isDiff: false
+            },
+            {
+                name: "Fall C: Die senkrechte Tangente",
+                func: (x) => {
+                    const dx = x - 1;
+                    return Math.sign(dx) * Math.pow(Math.abs(dx), 1/3) + 1;
+                },
+                x0: 1,
+                desc: "Der Graph verläuft an der Stelle x = 1 extrem steil. Die Tangente steht an diesem Punkt komplett senkrecht. Die Steigung geht somit gegen Unendlich.",
+                formula: "f(x) = \\sqrt[3]{x - 1} + 1",
+                isDiff: false
+            },
+            {
+                name: "Fall D: Weicher Übergang (Glatte Kurve)",
+                func: (x) => 0.25 * Math.pow(x - 1, 3) - 0.5 * (x - 1) + 1,
+                x0: 1,
+                desc: "Ein wunderbar runder Verlauf! Hier lässt sich mühelos eine eindeutige Tangente anlegen. Die Funktion ist stetig und differenzierbar.",
+                formula: "f(x) = 0.25(x-1)³ - 0.5(x-1) + 1",
+                isDiff: true
+            }
+        ];
+
+        // --- State Management ---
+        const state = {
+            currentStep: 1,
+            highestStep: 5, // Komplett freigeschaltet von Beginn an
+            activeCaseIdx: 0,
+            
+            // Schritt 2: Draggable Handles
+            s2XLeft: -1.5,
+            s2XRight: 1.5,
+            
+            // Schritt 3: Parameter sliders
+            paramA: -1.0,
+            paramB: 1.0,
+            
+            // Schritt 4: Zuordnungs-Zustand
+            selectedSourceCard: null,
+            assignments: [null, null, null], // Slots 0, 1, 2
+        };
+
+        // --- D3.js Setup ---
+        const width = 500;
+        const height = 500;
+        const margin = {top: 45, right: 30, bottom: 40, left: 40}; // Top margin leicht vergrößert für die SVG-Tabs
+        const innerWidth = width - margin.left - margin.right;
+        const innerHeight = height - margin.top - margin.bottom;
+
+        const svg = d3.select("#graph-container")
+            .append("svg")
+            .attr("viewBox", `0 0 ${width} ${height}`)
+            .attr("width", "100%")
+            .attr("height", "100%")
+            .attr("class", "touch-action-none");
+
+        const g = svg.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
+
+        const xScale = d3.scaleLinear().domain([-3, 3]).range([0, innerWidth]);
+        const yScale = d3.scaleLinear().domain([-1, 5]).range([innerHeight, 0]);
+
+        // Achsen und Gitter
+        const xAxis = d3.axisBottom(xScale).ticks(6);
+        const yAxis = d3.axisLeft(yScale).ticks(6);
+
+        // Grid-Hintergrund für erstklassige Ablesbarkeit (Quadrat-Karos)
+        g.append("g").attr("class", "grid-x").attr("transform", `translate(0,${innerHeight})`).style("opacity", 0.1).call(d3.axisBottom(xScale).ticks(12).tickSize(-innerHeight).tickFormat(""));
+        g.append("g").attr("class", "grid-y").style("opacity", 0.1).call(d3.axisLeft(yScale).ticks(12).tickSize(-innerWidth).tickFormat(""));
+
+        g.append("g").attr("class", "x-axis").attr("transform", `translate(0,${yScale(0)})`).call(xAxis);
+        g.append("g").attr("class", "y-axis").attr("transform", `translate(${xScale(0)},0)`).call(yAxis);
+
+        // Dekorative Layer-Gruppen
+        const curveLayer = g.append("g").attr("id", "curves");
+        const helperLayer = g.append("g").attr("id", "helpers");
+        const markerLayer = g.append("g").attr("id", "markers");
+        const interactLayer = g.append("g").attr("id", "interactive");
+        const tabsLayer = svg.append("g").attr("id", "tabs-layer"); // Separates Layer für SVG Tabs
+
+        // --- Zeichenfunktionen für die einzelnen Schritte ---
+
+        // Rendert interaktive Tabs direkt im SVG-Graph für Schritt 1
+        function drawSvgTabs() {
+            tabsLayer.selectAll("*").remove();
+            if (state.currentStep !== 1) return; // Nur in Schritt 1 anzeigen
+
+            const tabWidth = (width - 40) / 4;
+            const tabHeight = 28;
+            const startX = 20;
+            const startY = 10;
+
+            for (let i = 0; i < 4; i++) {
+                const isActive = state.activeCaseIdx === i;
+                const tabGroup = tabsLayer.append("g")
+                    .attr("transform", `translate(${startX + i * tabWidth}, ${startY})`)
+                    .attr("cursor", "pointer")
+                    .on("click", function(event) {
+                        event.preventDefault();
+                        selectGraphCase(i);
+                    });
+
+                // Hintergrund-Kasten
+                tabGroup.append("rect")
+                    .attr("width", tabWidth - 6)
+                    .attr("height", tabHeight)
+                    .attr("rx", 6)
+                    .attr("fill", isActive ? "#2563eb" : "#f1f5f9")
+                    .attr("stroke", isActive ? "#1d4ed8" : "#cbd5e1")
+                    .attr("stroke-width", 1.5);
+
+                // Beschriftung
+                tabGroup.append("text")
+                    .attr("x", (tabWidth - 6) / 2)
+                    .attr("y", 18)
+                    .attr("text-anchor", "middle")
+                    .attr("fill", isActive ? "#ffffff" : "#334155")
+                    .attr("font-size", "11px")
+                    .attr("font-weight", "bold")
+                    .text(`Fall ${["A", "B", "C", "D"][i]}`);
+            }
+        }
+
+        // Zeichnet Schritt 1
+        function drawCaseStep1() {
+            // Live Panel für Kapitel 1 anpassen
+            document.getElementById("live-panel").innerHTML = "Untersuche die Stelle <b>x₀ = 1</b> bei den verschiedenen Fällen.";
+
+            curveLayer.selectAll("*").remove();
+            helperLayer.selectAll("*").remove();
+            markerLayer.selectAll("*").remove();
+            interactLayer.selectAll("*").remove();
+
+            drawSvgTabs(); // Tabs aktualisieren
+
+            const currentCase = cases[state.activeCaseIdx];
+            const xValRange = d3.range(-3, 3.01, 0.05);
+
+            // Spezial-Kurvenzeichnung für piecewise/Betrag, um unschöne Linien an Sprungstellen zu verhindern
+            if (state.activeCaseIdx === 1) { // Sprungstelle
+                const leftVals = xValRange.filter(x => x < 1);
+                const rightVals = xValRange.filter(x => x >= 1);
+
+                const lineGen = d3.line().x(d => xScale(d)).y(d => yScale(currentCase.func(d)));
+                
+                curveLayer.append("path").datum(leftVals).attr("fill", "none").attr("stroke", "#3b82f6").attr("stroke-width", 3).attr("d", lineGen);
+                curveLayer.append("path").datum(rightVals).attr("fill", "none").attr("stroke", "#3b82f6").attr("stroke-width", 3).attr("d", lineGen);
+                
+                // Punkte an der Sprungstelle
+                markerLayer.append("circle").attr("cx", xScale(1)).attr("cy", yScale(0.25 * 1 * 1 + 0.5)).attr("r", 5).attr("fill", "#3b82f6");
+                markerLayer.append("circle").attr("cx", xScale(1)).attr("cy", yScale(-0.5 * 1 + 2.5)).attr("r", 5).attr("fill", "white").attr("stroke", "#3b82f6").attr("stroke-width", 2);
+            } else {
+                const lineGen = d3.line().x(d => xScale(d)).y(d => yScale(currentCase.func(d)));
+                curveLayer.append("path").datum(xValRange).attr("fill", "none").attr("stroke", "#3b82f6").attr("stroke-width", 3).attr("d", lineGen);
+            }
+
+            // Markierungs-X bei x0
+            const x0 = currentCase.x0;
+            const y0 = currentCase.func(x0);
+            
+            if (state.activeCaseIdx !== 1) { // Falls kein Sprung
+                markerLayer.append("line").attr("x1", xScale(x0)-8).attr("y1", yScale(y0)-8).attr("x2", xScale(x0)+8).attr("y2", yScale(y0)+8).attr("stroke", "#ef4444").attr("stroke-width", 3);
+                markerLayer.append("line").attr("x1", xScale(x0)-8).attr("y1", yScale(y0)+8).attr("x2", xScale(x0)+8).attr("y2", yScale(y0)-8).attr("stroke", "#ef4444").attr("stroke-width", 3);
+            } else {
+                // Bei Sprungstelle eine vertikale rote gestrichelte Barrikade zeichnen
+                markerLayer.append("line").attr("x1", xScale(x0)).attr("y1", yScale(-1)).attr("x2", xScale(x0)).attr("y2", yScale(5)).attr("stroke", "#ef4444").attr("stroke-width", 1.5).attr("stroke-dasharray", "4,4");
+            }
+            
+            // Text-Anzeige
+            document.getElementById("case-desc").innerText = currentCase.desc;
+            document.getElementById("case-math-info").innerText = currentCase.formula;
+        }
+
+        // Zeichnet Schritt 2: Betrag mit 100% robusten persistenten Drag-Handles (direkt greifbar)
+        function drawStep2() {
+            tabsLayer.selectAll("*").remove(); // Tabs wegräumen
+            curveLayer.selectAll("*").remove();
+            helperLayer.selectAll("*").remove();
+            markerLayer.selectAll("*").remove();
+
+            const fBetrag = (x) => Math.abs(x) + 1;
+            const xValRange = d3.range(-3, 3.01, 0.05);
+
+            // Hauptkurve zeichnen
+            const lineGen = d3.line().x(d => xScale(d)).y(d => yScale(fBetrag(d)));
+            curveLayer.append("path").datum(xValRange).attr("fill", "none").attr("stroke", "#3b82f6").attr("stroke-width", 3).attr("d", lineGen);
+
+            // Knick-Marker
+            markerLayer.append("circle").attr("cx", xScale(0)).attr("cy", yScale(1)).attr("r", 5).attr("fill", "#ef4444");
+
+            // Überprüfen, ob die Drag-Elemente bereits in interactLayer liegen
+            let dragL = interactLayer.select(".drag-group-left");
+            let dragR = interactLayer.select(".drag-group-right");
+
+            if (dragL.empty()) {
+                interactLayer.selectAll("*").remove(); // Anderen Müll löschen
+                
+                // Linke interaktive Gruppe aufbauen (Ganzer Container bekommt "grab" Cursor)
+                dragL = interactLayer.append("g").attr("class", "drag-group-left").style("cursor", "grab");
+                dragL.append("circle").attr("r", 25).attr("class", "drag-target-zone");
+                dragL.append("circle").attr("r", 9).attr("class", "drag-point-circle").style("fill", "#2563eb").style("stroke", "white").style("stroke-width", "2.5px");
+                dragL.append("text").attr("y", -15).attr("text-anchor", "middle").attr("fill", "#1e3a8a").attr("font-size", "11px").attr("font-weight", "bold").text("L");
+
+                // Drag-Event an die GESAMTE Gruppe hängen, damit man auch exakt den Punkt greifen kann!
+                dragL.call(d3.drag().container(g.node()).on("drag", function(event) {
+                    let newX = xScale.invert(event.x);
+                    state.s2XLeft = Math.max(-2.8, Math.min(-0.05, newX));
+                    updateStep2Positions();
+                }));
+
+                // Rechte interaktive Gruppe aufbauen
+                dragR = interactLayer.append("g").attr("class", "drag-group-right").style("cursor", "grab");
+                dragR.append("circle").attr("r", 25).attr("class", "drag-target-zone");
+                dragR.append("circle").attr("r", 9).attr("class", "drag-point-circle").style("fill", "#16a34a").style("stroke", "white").style("stroke-width", "2.5px");
+                dragR.append("text").attr("y", -15).attr("text-anchor", "middle").attr("fill", "#14532d").attr("font-size", "11px").attr("font-weight", "bold").text("R");
+
+                // Drag-Event an die GESAMTE Gruppe hängen
+                dragR.call(d3.drag().container(g.node()).on("drag", function(event) {
+                    let newX = xScale.invert(event.x);
+                    state.s2XRight = Math.max(0.05, Math.min(2.8, newX));
+                    updateStep2Positions();
+                }));
+            }
+
+            // Hilfslinien (Sekanten) einmalig anlegen, falls nicht vorhanden
+            if (helperLayer.select(".sekante-left").empty()) {
+                helperLayer.append("path").attr("class", "sekante-left").attr("fill", "none").attr("stroke", "#2563eb").attr("stroke-width", 2).attr("stroke-dasharray", "4,3");
+                helperLayer.append("path").attr("class", "sekante-right").attr("fill", "none").attr("stroke", "#16a34a").attr("stroke-width", 2).attr("stroke-dasharray", "4,3");
+            }
+
+            updateStep2Positions();
+        }
+
+        // Aktualisiert flüssig nur die Attribute und Koordinaten (Touch-stabil!)
+        function updateStep2Positions() {
+            const fBetrag = (x) => Math.abs(x) + 1;
+            const xL = state.s2XLeft;
+            const yL = fBetrag(xL);
+            const xR = state.s2XRight;
+            const yR = fBetrag(xR);
+
+            // Gruppen verschieben
+            interactLayer.select(".drag-group-left").attr("transform", `translate(${xScale(xL)}, ${yScale(yL)})`);
+            interactLayer.select(".drag-group-right").attr("transform", `translate(${xScale(xR)}, ${yScale(yR)})`);
+
+            // Pfade updaten
+            const mL = (yL - 1) / (xL - 0);
+            const leftLineGen = d3.line().x(d => xScale(d)).y(d => yScale(1 + mL * d));
+            helperLayer.select(".sekante-left").datum([-3, 0]).attr("d", leftLineGen);
+
+            const mR = (yR - 1) / (xR - 0);
+            const rightLineGen = d3.line().x(d => xScale(d)).y(d => yScale(1 + mR * d));
+            helperLayer.select(".sekante-right").datum([0, 3]).attr("d", rightLineGen);
+
+            // Live-Panel aktualisieren
+            document.getElementById("live-panel").innerHTML = `Links-Sekante: <span class='text-blue-400 font-bold'>m = ${mL.toFixed(2)}</span> | Rechts-Sekante: <span class='text-green-400 font-bold'>m = ${mR.toFixed(2)}</span>`;
+        }
+
+        // Parameter-Puzzle (Schritt 3)
+        function drawStep3() {
+            tabsLayer.selectAll("*").remove();
+            curveLayer.selectAll("*").remove();
+            helperLayer.selectAll("*").remove();
+            markerLayer.selectAll("*").remove();
+            interactLayer.selectAll("*").remove(); // dragL & dragR aus Schritt 2 sauber entfernen
+
+            const x0 = 1;
+            const a = state.paramA;
+            const b = state.paramB;
+
+            // Linke Parabel: f(x) = x² + a  für x <= 1
+            const fLeft = (x) => x*x + a;
+            // Rechte Gerade: f(x) = bx - 1   für x > 1
+            const fRight = (x) => b*x - 1;
+
+            const xValsLeft = d3.range(-3, 1.01, 0.05);
+            const xValsRight = d3.range(1.0, 3.01, 0.05);
+
+            const lineGenLeft = d3.line().x(d => xScale(d)).y(d => yScale(fLeft(d)));
+            const lineGenRight = d3.line().x(d => xScale(d)).y(d => yScale(fRight(d)));
+
+            curveLayer.append("path").datum(xValsLeft).attr("fill", "none").attr("stroke", "#3b82f6").attr("stroke-width", 3).attr("d", lineGenLeft);
+            curveLayer.append("path").datum(xValsRight).attr("fill", "none").attr("stroke", "#9333ea").attr("stroke-width", 3).attr("d", lineGenRight);
+
+            // Werte am Übergang berechnen
+            const yLeft0 = fLeft(x0);
+            const yRight0 = fRight(x0);
+            const deltaY = Math.abs(yLeft0 - yRight0);
+
+            // Steigungen am Übergang berechnen (f'Links = 2x => 2, f'Rechts = b)
+            const mLeft = 2 * x0; // ist immer 2
+            const mRight = b;
+            const deltaM = Math.abs(mLeft - mRight);
+
+            // Status Indikatoren aktualisieren
+            const isStetig = deltaY < 0.15;
+            const isDiff = isStetig && (deltaM < 0.15);
+
+            const stetigBox = document.getElementById("status-stetig");
+            const diffBox = document.getElementById("status-diff");
+
+            if (isStetig) {
+                stetigBox.className = "p-3 rounded-lg text-center font-bold text-xs border bg-green-100 text-green-800 border-green-300 shadow-sm";
+                stetigBox.innerText = "Stetig am Übergang ✓";
+                
+                // Schließe die Lücke optisch mit einem schicken Punkt
+                markerLayer.append("circle").attr("cx", xScale(1)).attr("cy", yScale(yLeft0)).attr("r", 5).attr("fill", "#10b981");
+            } else {
+                stetigBox.className = "p-3 rounded-lg text-center font-bold text-xs border bg-red-100 text-red-800 border-red-300 shadow-sm";
+                stetigBox.innerText = `Sprungstelle! (Lücke: ${deltaY.toFixed(1)} VE)`;
+                
+                // Lücken-Visualisierung durch gestrichelte rote Bar
+                markerLayer.append("line").attr("x1", xScale(1)).attr("y1", yScale(yLeft0)).attr("x2", xScale(1)).attr("y2", yScale(yRight0)).attr("stroke", "#ef4444").attr("stroke-width", 2).attr("stroke-dasharray", "2,2");
+                markerLayer.append("circle").attr("cx", xScale(1)).attr("cy", yScale(yLeft0)).attr("r", 4).attr("fill", "#3b82f6");
+                markerLayer.append("circle").attr("cx", xScale(1)).attr("cy", yScale(yRight0)).attr("r", 4).attr("fill", "white").attr("stroke", "#9333ea").attr("stroke-width", 2);
+            }
+
+            if (isDiff) {
+                diffBox.className = "p-3 rounded-lg text-center font-bold text-xs border bg-green-100 text-green-800 border-green-300 shadow-sm";
+                diffBox.innerText = "Knickfrei (Differenzierbar) ✓";
+            } else {
+                diffBox.className = "p-3 rounded-lg text-center font-bold text-xs border bg-red-100 text-red-800 border-red-300 shadow-sm";
+                diffBox.innerText = `Knick vorhanden! (Steigungsdiff.: ${deltaM.toFixed(1)})`;
+            }
+
+            // Live-Panel aktualisieren
+            document.getElementById("live-panel").innerHTML = `Nahtstelle x=1: f_links(1) = ${yLeft0.toFixed(2)} | f_rechts(1) = ${yRight0.toFixed(2)}`;
+        }
+
+        // Schritt 4: Piecewise Graph zur Formelprüfung
+        function drawStep4() {
+            tabsLayer.selectAll("*").remove();
+            curveLayer.selectAll("*").remove();
+            helperLayer.selectAll("*").remove();
+            markerLayer.selectAll("*").remove();
+            interactLayer.selectAll("*").remove();
+
+            // f(x) = x² für x <= 2,  4x - 4 für x > 2
+            const fStep4 = (x) => x <= 2 ? x*x : 4*x - 4;
+            const xValsLeft = d3.range(-3, 2.01, 0.05);
+            const xValsRight = d3.range(2.0, 3.01, 0.05);
+
+            const lineGenLeft = d3.line().x(d => xScale(d)).y(d => yScale(fStep4(d)));
+            const lineGenRight = d3.line().x(d => xScale(d)).y(d => yScale(fStep4(d)));
+
+            curveLayer.append("path").datum(xValsLeft).attr("fill", "none").attr("stroke", "#3b82f6").attr("stroke-width", 3).attr("d", lineGenLeft);
+            curveLayer.append("path").datum(xValsRight).attr("fill", "none").attr("stroke", "#a855f7").attr("stroke-width", 3).attr("d", lineGenRight);
+
+            // Knickfreier Punkt bei x = 2, y = 4
+            markerLayer.append("circle").attr("cx", xScale(2)).attr("cy", yScale(4)).attr("r", 5).attr("fill", "#10b981");
+
+            // Tangente zeichnen
+            const tangGen = d3.line().x(d => xScale(d)).y(d => yScale(4 + 4 * (d - 2)));
+            helperLayer.append("path").datum([1.2, 2.8]).attr("fill", "none").attr("stroke", "#10b981").attr("stroke-width", 1.5).attr("stroke-dasharray", "5,3").attr("d", tangGen);
+
+            document.getElementById("live-panel").innerHTML = `Nahtstelle: x = 2 | Steigung links = 4 | Steigung rechts = 4`;
+        }
+
+
+        // --- UI Logik, Navigation & Event Handler ---
+
+        function selectGraphCase(idx) {
+            state.activeCaseIdx = idx;
+            for (let i = 0; i < 4; i++) {
+                const btn = document.getElementById("btn-case-" + i);
+                if (btn) {
+                    if (i === idx) {
+                        btn.className = "py-2 px-3 text-xs md:text-sm font-bold rounded-lg border transition-all bg-blue-600 text-white border-blue-600 shadow-sm";
+                    } else {
+                        btn.className = "py-2 px-3 text-xs md:text-sm font-bold rounded-lg border transition-all bg-white text-slate-700 border-slate-200 hover:bg-slate-50";
+                    }
+                }
+            }
+            drawCaseStep1();
+        }
+
+        function onSliderChange() {
+            state.paramA = parseFloat(document.getElementById("slider-a").value);
+            state.paramB = parseFloat(document.getElementById("slider-b").value);
+            
+            document.getElementById("val-a").innerText = state.paramA.toFixed(2);
+            document.getElementById("val-b").innerText = state.paramB.toFixed(2);
+
+            drawStep3();
+        }
+
+        // Ein- und Ausblenden des Tipps in Schritt 3
+        function toggleHint3() {
+            const hint = document.getElementById("hint-3");
+            const icon = document.getElementById("hint-toggle-icon");
+            if (hint.classList.contains("hidden")) {
+                hint.classList.remove("hidden");
+                icon.innerText = "▲";
+            } else {
+                hint.classList.add("hidden");
+                icon.innerText = "▼";
+            }
+        }
+
+        function renderNav() {
+            const nav = document.getElementById('step-nav');
+            if(!nav) return;
+            nav.innerHTML = '';
+            const titles = ["1. Detektiv", "2. Betrag", "3. Parameter", "4. Grenzwerte", "5. Meister"];
+            for (let i = 1; i <= 5; i++) {
+                const btn = document.createElement('button');
+                btn.innerText = titles[i - 1];
+                
+                // Alle Meilensteine sind immer anwählbar
+                const isActive = i === state.currentStep;
+                btn.className = `px-3.5 py-1.5 mb-1 text-xs md:text-sm font-semibold rounded-full transition-all ${
+                    isActive ? 'bg-slate-800 text-white shadow' : 'bg-slate-200 text-slate-700 hover:bg-slate-300 cursor-pointer'
+                }`;
+                
+                btn.onclick = () => goToStep(i);
+                nav.appendChild(btn);
+            }
+        }
+
+        function goToStep(step) {
+            state.currentStep = step;
+            
+            document.querySelectorAll('.step-card').forEach(el => {
+                el.classList.add('hidden-step'); el.classList.remove('active-step');
+            });
+            
+            const nextEl = document.getElementById(`step-${step}`);
+            if (nextEl) {
+                nextEl.classList.remove('hidden-step'); nextEl.classList.add('active-step');
+                const rightPane = document.getElementById('right-pane');
+                if(rightPane) rightPane.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+            
+            renderNav();
+
+            // D3 Graphen-Modus anpassen
+            if (step === 1) {
+                drawCaseStep1();
+            } else if (step === 2) {
+                drawStep2();
+            } else if (step === 3) {
+                onSliderChange(); // Aktualisiert Sliders & zeichnet
+            } else if (step === 4) {
+                drawStep4();
+            } else if (step === 5) {
+                drawStep4(); // Zeigt schönen glatten Graph für den Quiz-Hintergrund
+                if (questionsAnswered === 0) {
+                    nextTrainerQuestion();
+                }
+            }
+        }
+
+        function showFeedback(step, isCorrect, msg) {
+            const fb = document.getElementById(`feedback-${step}`);
+            fb.classList.remove('hidden');
+            fb.innerHTML = msg;
+            if (isCorrect) {
+                fb.className = "mb-4 p-3 rounded-lg text-xs md:text-sm font-semibold bg-green-100 text-green-800 border border-green-300 shadow-sm";
+                setTimeout(() => goToStep(step + 1), 3000);
+            } else {
+                fb.className = "mb-4 p-3 rounded-lg text-xs md:text-sm font-semibold bg-red-100 text-red-800 border border-red-300 animate-pulse shadow-sm";
+            }
+        }
+
+        // --- Kapitel-Lösungsprüfer ---
+
+        function checkStep1() {
+            const boxes = Array.from(document.querySelectorAll('#mc-1 input'));
+            const answers = boxes.map(b => b.checked);
+            
+            // Fälle A, B, C sind nicht differenzierbar. D ist differenzierbar.
+            if (answers[0] && answers[1] && answers[2] && !answers[3]) {
+                showFeedback(1, true, "<strong>Perfekt analysiert!</strong> Knicke (A), Sprünge (B) und senkrechte Tangenten (C) führen allesamt dazu, dass an dieser Stelle kein eindeutiger reeller Differentialquotient existiert. Weiter geht's!");
+            } else {
+                showFeedback(1, false, "<strong>Das stimmt noch nicht ganz.</strong> Nur weiche, knickfreie Übergänge (wie in Fall D) sind an der Stelle differenzierbar. Prüfe die Optionen noch einmal.");
+            }
+        }
+
+        function checkStep2() {
+            const boxes = Array.from(document.querySelectorAll('#mc-2 input'));
+            const answers = boxes.map(b => b.checked);
+            
+            // 0, 1, 2 sind richtig. 3 ist falsch (denn Betrag ist bei x=0 stetig!)
+            if (answers[0] && answers[1] && answers[2] && !answers[3]) {
+                showFeedback(2, true, "<strong>Fantastisch!</strong> Der linksseitige Grenzwert ist -1, der rechtsseitige +1. Da sie nicht übereinstimmen, ist f an der Stelle nicht differenzierbar. Trotzdem ist sie stetig (man kann sie zeichnen, ohne abzusetzen!).");
+            } else {
+                showFeedback(2, false, "<strong>Fast richtig!</strong> Denke daran: Stetigkeit bedeutet nur, dass der Graph keine Sprünge macht (das stimmt beim Betrag). Differenzierbarkeit verlangt aber, dass links- und rechtsseitige Steigungen übereinstimmen!");
+            }
+        }
+
+        function checkStep3() {
+            const a = state.paramA;
+            const b = state.paramB;
+
+            // Lösung: a = 0 (für Stetigkeit, da x^2 + 0 = 1 für x=1, und bx - 1 => 2*1 - 1 = 1)
+            // Lösung: b = 2 (für gleiche Steigung)
+            const stetigOk = Math.abs(a - (b - 2)) < 0.15;
+            const diffOk = Math.abs(b - 2.0) < 0.15 && Math.abs(a - 0) < 0.15;
+
+            if (diffOk) {
+                showFeedback(3, true, "<strong>Perfekt gelöst!</strong> Mit a = 0.0 und b = 2.0 schmiegen sich beide Graphenstücke ideal und absolut knickfrei aneinander an. Der Übergang ist nahtlos differenzierbar!");
+            } else if (stetigOk) {
+                showFeedback(3, false, "<strong>Teilerfolg!</strong> Die Lücke ist geschlossen (die Funktion ist stetig). Aber es gibt immer noch einen deutlichen Knick am Übergang. Passe den Parameter b so an, dass beide Kurven dieselbe Steigung haben.");
+            } else {
+                showFeedback(3, false, "<strong>Da klafft noch eine Lücke!</strong> Bringe die Graphen zuerst auf dieselbe Höhe bei x = 1 (Stetigkeit), und kümmere dich danach um die Steigung.");
+            }
+        }
+
+
+        // --- SCHRITT 4: Zuordnungs-Logik (Robustes Klicken statt Drag-and-Drop) ---
+
+        const sourceCardsData = [
+            { id: "A", latex: "\\lim_{h \\to 0^-} \\frac{(2+h)^2 - 4}{h} = \\lim_{h \\to 0^-} (4 + h) = 4", text: "Links-Ansatz: f'(2^-) = 4" },
+            { id: "B", latex: "\\lim_{h \\to 0^+} \\frac{4(2+h)-4 - 4}{h} = \\lim_{h \\to 0^+} 4 = 4", text: "Rechts-Ansatz: f'(2^+) = 4" },
+            { id: "C", latex: "\\text{Da } f'(2^-) = f'(2^+) = 4\\text{, ist } f \\text{ bei } x_0 = 2 \\text{ differenzierbar.}", text: "Da links = rechts = 4, differenzierbar." },
+            { id: "D", latex: "\\lim_{h \\to 0^-} \\frac{4(2+h)-4 - 4}{h} = 0", text: "Fehlerhafter Ansatz (falsche Seite)" }
+        ];
+
+        function initStep4() {
+            state.assignments = [null, null, null];
+            state.selectedSourceCard = null;
+            renderSourceCards();
+            renderTargetSlots();
+        }
+
+        function renderSourceCards() {
+            const container = document.getElementById("source-cards");
+            if (!container) return;
+            container.innerHTML = "";
+            
+            sourceCardsData.forEach((card, idx) => {
+                // Prüfen ob bereits zugeordnet
+                const isAssigned = state.assignments.includes(card.id);
+                if (isAssigned) return;
+
+                const div = document.createElement("div");
+                div.id = `source-${card.id}`;
+                div.className = `p-3 rounded-lg border-2 text-xs md:text-sm font-mono cursor-pointer transition-all shadow-sm ${
+                    state.selectedSourceCard === card.id 
+                    ? 'border-purple-600 bg-purple-50 text-purple-900 ring-2 ring-purple-300' 
+                    : 'border-slate-200 bg-white text-slate-800 hover:border-purple-400'
+                }`;
+                div.innerHTML = `
+                    <div class="flex justify-between items-center">
+                        <span id="latex-card-${card.id}"></span>
+                        <span class="text-[10px] uppercase font-bold text-slate-400 border border-slate-200 px-1.5 py-0.5 rounded bg-slate-50">Tippen</span>
+                    </div>
+                `;
+                div.onclick = () => selectSourceCard(card.id);
+                container.appendChild(div);
+                
+                // KaTeX rendern
+                setTimeout(() => {
+                    const el = document.getElementById(`latex-card-${card.id}`);
+                    if (el && window.katex) {
+                        try { katex.render(card.latex, el, { throwOnError: false }); } catch(e) { el.innerText = card.text; }
+                    }
+                }, 10);
+            });
+        }
+
+        function renderTargetSlots() {
+            state.assignments.forEach((assignedId, slotIdx) => {
+                const targetDiv = document.getElementById(`target-${slotIdx}`);
+                if (!targetDiv) return;
+                if (assignedId) {
+                    const data = sourceCardsData.find(c => c.id === assignedId);
+                    targetDiv.className = "min-h-[44px] flex items-center justify-between border-2 border-purple-500 rounded-lg bg-purple-50 text-purple-900 p-2 text-sm font-mono cursor-pointer shadow-inner";
+                    targetDiv.innerHTML = `
+                        <span id="latex-slot-${slotIdx}"></span>
+                        <span class="text-[10px] font-bold text-red-500 hover:bg-red-50 border border-red-300 rounded px-1.5 py-0.5 ml-2">Entfernen</span>
+                    `;
+                    
+                    // Rendern
+                    setTimeout(() => {
+                        const el = document.getElementById(`latex-slot-${slotIdx}`);
+                        if (el && window.katex) {
+                            try { katex.render(data.latex, el, { throwOnError: false }); } catch(e) { el.innerText = data.text; }
+                        }
+                    }, 10);
+                } else {
+                    targetDiv.className = "min-h-[44px] flex items-center justify-center border-2 border-dashed border-amber-300 rounded-lg bg-amber-50 hover:bg-amber-100 cursor-pointer p-2 text-xs md:text-sm font-mono text-amber-800";
+                    targetDiv.innerHTML = "[ Tippen zum Einsetzen ]";
+                }
+            });
+        }
+
+        function selectSourceCard(id) {
+            state.selectedSourceCard = id;
+            renderSourceCards();
+        }
+
+        function assignCard(slotIdx) {
+            // Wenn der Slot bereits belegt ist, hebe die Belegung auf
+            if (state.assignments[slotIdx] !== null) {
+                state.assignments[slotIdx] = null;
+                state.selectedSourceCard = null;
+                renderSourceCards();
+                renderTargetSlots();
+                return;
+            }
+
+            // Wenn eine Karte ausgewählt ist, weise sie dem Slot zu
+            if (state.selectedSourceCard !== null) {
+                // Vorherige Slots säubern, falls dieselbe Karte woanders lag
+                const existingIdx = state.assignments.indexOf(state.selectedSourceCard);
+                if (existingIdx !== -1) {
+                    state.assignments[existingIdx] = null;
+                }
+
+                state.assignments[slotIdx] = state.selectedSourceCard;
+                state.selectedSourceCard = null;
+                renderSourceCards();
+                renderTargetSlots();
+            }
+        }
+
+        function resetStep4() {
+            initStep4();
+            document.getElementById("feedback-4").classList.add("hidden");
+        }
+
+        function checkStep4() {
+            // Erwartete Belegung: Slot 0 -> 'A', Slot 1 -> 'B', Slot 2 -> 'C'
+            const isCorrect = state.assignments[0] === 'A' && 
+                              state.assignments[1] === 'B' && 
+                              state.assignments[2] === 'C';
+
+            if (isCorrect) {
+                showFeedback(4, true, "<strong>Brillant gerechnet!</strong> Du hast die Differentialquotienten fehlerfrei bestimmt. Da links- und rechtsseitiger Grenzwert übereinstimmen (beide 4), ist die Funktion an der Stelle x = 2 sauber differenzierbar.");
+            } else {
+                showFeedback(4, false, "<strong>Irgendetwas ist noch vertauscht.</strong> Denke daran: Der linksseitige Grenzwert (A) nutzt die Parabel links von x=2. Der rechtsseitige Grenzwert (B) nutzt die lineare Funktion rechts von x=2.");
+            }
+        }
+
+
+        // --- SCHRITT 5: Meister-Trainer (Endloser Abitur-Simulator) ---
+
+        const trainerQuestions = [
+            {
+                q: "Eine stetige Funktion <span class='math'>f</span> hat an der Stelle <span class='math'>x_0 = 3</span> einen markanten Knick. Welche Aussage ist absolut wahr?",
+                options: [
+                    "Die Funktion <span class='math'>f</span> ist an dieser Stelle <span class='math'>x_0 = 3</span> nicht differenzierbar.",
+                    "Der linksseitige und rechtsseitige Grenzwert der Steigung existieren zwar, sind aber verschieden.",
+                    "Weil sie nicht differenzierbar ist, kann sie an der Stelle auch nicht stetig sein.",
+                    "An dieser Stelle existiert keine eindeutige Tangente."
+                ],
+                correct: [0, 1, 3],
+                explanation: "Ein Knick bedeutet genau das: Die Grenzwerte der Steigungen von links und rechts existieren getrennt voneinander, sind aber nicht identisch. Es gibt keine eindeutige Tangente, somit keine Differenzierbarkeit. Trotzdem bleibt sie stetig!",
+                relatedStep: 2
+            },
+            {
+                q: "Welcher Zusammenhang besteht zwischen Stetigkeit und Differenzierbarkeit?",
+                options: [
+                    "Jede differenzierbare Funktion ist auch stetig.",
+                    "Jede stetige Funktion ist auch differenzierbar.",
+                    "Stetigkeit ist eine notwendige Bedingung für Differenzierbarkeit.",
+                    "Wenn eine Funktion an einer Stelle springt, kann sie dort nicht differenzierbar sein."
+                ],
+                correct: [0, 2, 3],
+                explanation: "Der goldene Merksatz lautet: 'Differenzierbarkeit impliziert Stetigkeit, aber Stetigkeit nicht Differenzierbarkeit.' Bestes Gegenbeispiel ist die stetige Betragsfunktion (Knick!). Wenn eine Funktion springt, ist sie unstetig und somit sofort raus.",
+                relatedStep: 1
+            },
+            {
+                q: "Die Ableitungsfunktion einer Funktion <span class='math'>f</span> besitzt an der Stelle <span class='math'>x_0 = 2</span> eine Definitionslücke. Was kann man folgern?",
+                options: [
+                    "Die Funktion <span class='math'>f</span> ist an der Stelle <span class='math'>x_0 = 2</span> stetig.",
+                    "Die Funktion <span class='math'>f</span> ist an der Stelle <span class='math'>x_0 = 2</span> nicht differenzierbar.",
+                    "Der Graph von <span class='math'>f</span> hat dort eventuell einen Knick oder eine vertikale Tangente.",
+                    "Der Graph hat dort auf jeden Fall einen unendlichen Sprung."
+                ],
+                correct: [1, 2],
+                explanation: "Wenn die Ableitung f' an einer Stelle nicht definiert ist, existiert der Differentialquotient dort nicht. Das bedeutet direkt: f ist dort nicht differenzierbar. Warum (Knick, Sprung, vertikale Tangente), wissen wir ohne weitere Daten nicht.",
+                relatedStep: 1
+            },
+            {
+                q: "Wir betrachten die stückweise definierte Funktion:<br><span class='font-mono'>g(x) = x² für x ≤ 0</span> und <span class='font-mono'>g(x) = x³ für x > 0</span>.<br>Ist g an der Stelle <span class='font-mono'>x = 0</span> differenzierbar?",
+                options: [
+                    "Nein, weil es sich um zwei unterschiedliche Funktionstypen handelt.",
+                    "Ja, denn der Übergang ist stetig (beide Funktionswerte sind 0).",
+                    "Ja, denn die Ableitung von links (2x → 0) und von rechts (3x² → 0) stimmen überein.",
+                    "Nein, da es sich um eine zusammengesetzte Funktion handelt."
+                ],
+                correct: [1, 2],
+                explanation: "Hervorragend! Beide Grenzwerte der Funktion nähern sich 0 (stetig). Die Steigungen von links (2x) und rechts (3x²) gehen für x→0 ebenfalls beide gegen 0. Der Übergang ist also völlig knickfrei und differenzierbar!",
+                relatedStep: 3
+            },
+            {
+                q: "Der Graph einer Funktion verläuft durch den Ursprung und hat dort eine senkrechte Tangente. Was gilt für den Differentialquotienten?",
+                options: [
+                    "Er strebt für den Grenzwert gegen Unendlich.",
+                    "Er ist an dieser Stelle gleich 0.",
+                    "Die Funktion ist an dieser Stelle nicht differenzierbar.",
+                    "Der Graph verläuft an dieser Stelle parallel zur y-Achse."
+                ],
+                correct: [0, 2, 3],
+                explanation: "Senkrechte Tangenten besitzen eine unendliche Steigung. Da Unendlich keine reelle Zahl ist, existiert der reelle Differentialquotient nicht. Die Funktion ist dort nicht differenzierbar.",
+                relatedStep: 1
+            }
+        ];
+
+        let currentTrainerQ = null;
+        let lastQIndex = -1;
+        let questionsAnswered = 0;
+        let trainerAttempts = 0;
+
+        function nextTrainerQuestion() {
+            document.getElementById('trainer-feedback').classList.add('hidden');
+            document.getElementById('btn-next-trainer').classList.add('hidden');
+            document.getElementById('btn-check-trainer').classList.remove('hidden');
+            trainerAttempts = 0;
+
+            let nextIdx;
+            do {
+                nextIdx = Math.floor(Math.random() * trainerQuestions.length);
+            } while (nextIdx === lastQIndex);
+            
+            lastQIndex = nextIdx;
+            currentTrainerQ = trainerQuestions[nextIdx];
+
+            document.getElementById('trainer-q-text').innerHTML = currentTrainerQ.q;
+            
+            const optsContainer = document.getElementById('trainer-options');
+            optsContainer.innerHTML = '';
+            
+            currentTrainerQ.options.forEach((opt, idx) => {
+                const label = document.createElement('label');
+                label.className = "flex items-start gap-3 p-3 bg-white hover:bg-slate-50 rounded-lg shadow-sm cursor-pointer border border-slate-200 transition-colors";
+                label.innerHTML = `
+                    <input type="checkbox" value="${idx}" class="mt-1 w-5 h-5 text-emerald-600 focus:ring-emerald-500 border-slate-300 rounded">
+                    <span class="text-slate-700 text-xs md:text-sm">${opt}</span>
+                `;
+                optsContainer.appendChild(label);
+            });
+        }
+
+        function checkTrainer() {
+            if (!currentTrainerQ) return;
+            const boxes = Array.from(document.querySelectorAll('#trainer-options input'));
+            const selected = boxes.map((b, i) => b.checked ? i : -1).filter(i => i !== -1);
+            
+            const isCorrect = selected.length === currentTrainerQ.correct.length && 
+                              selected.every(val => currentTrainerQ.correct.includes(val));
+
+            const fb = document.getElementById('trainer-feedback');
+            fb.classList.remove('hidden');
+
+            if (isCorrect) {
+                questionsAnswered++;
+                document.getElementById('trainer-counter').innerText = `Fragen gelöst: ${questionsAnswered}`;
+                
+                fb.className = "mb-4 p-4 rounded-lg text-xs md:text-sm bg-green-100 text-green-800 border border-green-300 shadow-sm";
+                fb.innerHTML = `<strong>Großartig gelöst! ✓</strong> ${currentTrainerQ.explanation}`;
+                document.getElementById('btn-check-trainer').classList.add('hidden');
+                document.getElementById('btn-next-trainer').classList.remove('hidden');
+            } else {
+                trainerAttempts++;
+                fb.className = "mb-4 p-4 rounded-lg text-xs md:text-sm bg-red-100 text-red-800 border border-red-300 animate-pulse shadow-sm";
+                let errorHtml = `<strong>Noch nicht ganz richtig.</strong> Denke scharf nach! Es können auch mehrere Antworten zutreffen.`;
+                
+                errorHtml += `<div class="mt-3 pt-3 border-t border-red-200 text-center flex flex-col gap-2">
+                    <button type="button" onclick="goToStep(${currentTrainerQ.relatedStep})" class="bg-white hover:bg-slate-50 text-emerald-800 border border-slate-300 font-semibold py-1.5 px-3 rounded shadow-sm transition text-xs">
+                        📖 Zu schwierig? Kapitel ${currentTrainerQ.relatedStep} nochmal erforschen
+                    </button>`;
+
+                if (trainerAttempts >= 2) {
+                    errorHtml += `
+                        <button type="button" onclick="solveTrainer()" class="bg-red-200 hover:bg-red-300 text-red-900 font-semibold py-1.5 px-3 rounded shadow-sm transition text-xs">
+                            💡 Ich brauche Hilfe – Lösung anzeigen
+                        </button>`;
+                }
+                
+                errorHtml += `</div>`;
+                fb.innerHTML = errorHtml;
+            }
+        }
+
+        function solveTrainer() {
+            const boxes = Array.from(document.querySelectorAll('#trainer-options input'));
+            boxes.forEach((b, i) => {
+                b.checked = currentTrainerQ.correct.includes(i);
+            });
+            checkTrainer(); // Führt die Erfolgs-Logik aus
+        }
+
+
+        // --- LaTeX Rendern auf Knopfdruck ---
+        function renderMathNotation() {
+            if (!window.katex) return;
+            
+            // Definiere die zu rendernden Blöcke
+            const mathList = [
+                { id: "math-x0-s1", tex: "x_0 = 1" },
+                { id: "math-x0-s1-q", tex: "x_0 = 1" },
+                { id: "math-f-s2", tex: "f(x) = |x|" },
+                { id: "math-x0-s2", tex: "x_0 = 0" },
+                { id: "math-f-s3", tex: "f(x)" },
+                { id: "math-piecewise-s3", tex: "f(x) = \\begin{cases} x^2 + a & \\text{für } x \\le 1 \\\\ b \\cdot x - 1 & \\text{für } x > 1 \\end{cases}" },
+                { id: "math-f-s4", tex: "f(x) = \\begin{cases} x^2 & \\text{für } x \\le 2 \\\\ 4x - 4 & \\text{für } x > 2 \\end{cases}" },
+                { id: "math-x0-s4", tex: "x_0 = 2" }
+            ];
+
+            mathList.forEach(m => {
+                const el = document.getElementById(m.id);
+                if (el) {
+                    try {
+                        katex.render(m.tex, el, { throwOnError: false });
+                    } catch(e) {
+                        el.innerText = m.tex;
+                    }
+                }
+            });
+        }
+
+
+        // --- Initialisierung ---
+        window.onload = function() {
+            selectGraphCase(0);
+            initStep4();
+            renderNav();
+            
+            // Kurze Verzögerung, um das Laden von KaTeX abzuwarten
+            setTimeout(renderMathNotation, 150);
+        }
+
+    </script>
+</body>
+</html>
